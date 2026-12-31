@@ -201,6 +201,8 @@ dialog h2{margin-bottom:10px}
 .peta{display:flex;flex-wrap:wrap;gap:8px}
 .peta button{width:46px;height:46px;border:0;border-radius:14px;font-weight:800}
 .ok{background:var(--benar-muda);color:var(--benar)}.no{background:var(--salah-muda);color:var(--salah)}
+.peta .netral{background:var(--toska-muda)}.peta .tengah{background:#fff0b3;color:var(--tinta)}.peta button[aria-current=true]{box-shadow:0 0 0 3px var(--oranye)}
+.sebar{display:flex;flex-wrap:wrap;gap:8px}
 .bahas{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;scroll-margin-top:14px}
 .bahas .opsi{margin:0}
 .bahas .kunci{background:var(--benar-muda);border-color:var(--benar)}.bahas .kunci .huruf{background:var(--benar);color:#fff}
@@ -892,12 +894,12 @@ function satuBahas(s, d) {
 }
 
 /* ==================== Admin ==================== */
-var MENU = [['paket', 'Paket soal'], ['siswa', 'Siswa'], ['sesi', 'Sesi'], ['awas', 'Pengawas'], ['izin', 'Izin kunci'], ['nilai', 'Nilai']];
+var MENU = [['paket', 'Paket soal'], ['siswa', 'Siswa'], ['sesi', 'Sesi'], ['awas', 'Pengawas'], ['izin', 'Izin kunci'], ['bahas', 'Pembahasan'], ['nilai', 'Nilai']];
 var A = {}, KATEGORI = [['MUDAH', 'Mudah'], ['SEDANG', 'Sedang'], ['SULIT', 'Sulit']];
 function admin(hal, p) {
   isiHalaman(kepala() + '<nav class="menu" aria-label="Menu admin">' + MENU.map(function (m) { return '<button data-hal="' + m[0] + '" aria-pressed="' + (m[0] === hal) + '">' + m[1] + '</button>'; }).join('') + '</nav><div class="wadah" id="isi"><p role="status">Memuat…</p></div>');
   semua('[data-hal]').forEach(function (b) { b.onclick = function () { admin(b.dataset.hal); }; });
-  return { paket: adminPaket, siswa: adminSiswa, sesi: adminSesi, awas: adminAwas, izin: adminIzin, nilai: adminNilai, soal: adminSoal }[hal](p).catch(function (e) {
+  return { paket: adminPaket, siswa: adminSiswa, sesi: adminSesi, awas: adminAwas, izin: adminIzin, bahas: adminBahas, nilai: adminNilai, soal: adminSoal }[hal](p).catch(function (e) {
     if (!e.keluar && $('isi')) $('isi').innerHTML = '<p class="pesan-salah">' + aman(e.message) + '</p>';
   });
 }
@@ -995,12 +997,13 @@ function adminPaket() {
       '<section class="daftar-paket">' + d.map(function (k) {
         var soal = 0, dt = 0; k.subtes.forEach(function (t) { soal += t.jumlah; dt += t.detik; });
         return '<article class="kartu paket"><div class="baris"><span class="lencana ' + (k.aktif ? '' : 'oranye') + '">' + (k.aktif ? 'Dibuka untuk siswa' : 'Draf') + '</span><span class="kecil">' + aman(k.id) + '</span></div><h2>' + utuh(k.judul) + '</h2><p class="kecil angka">' + soal + ' soal, ' + k.subtes.length + ' subtes, ' + menit(dt) + ' menit. Dikerjakan ' + k.dikerjakan + ' siswa.</p>' +
-          '<label class="saklar"><input type="checkbox" data-aktif="' + aman(k.id) + '"' + (k.aktif ? ' checked' : '') + '><span>Buka untuk siswa</span></label><label class="saklar"><input type="checkbox" data-kamera="' + aman(k.id) + '"' + (k.kamera ? ' checked' : '') + '><span>Kamera wajib menyala</span></label><div class="baris"><button class="btn mungil" data-soal="' + aman(k.id) + '">Lihat dan edit</button><button class="btn mungil" data-ekspor="' + aman(k.id) + '">Unduh Excel</button></div></article>';
+          '<label class="saklar"><input type="checkbox" data-aktif="' + aman(k.id) + '"' + (k.aktif ? ' checked' : '') + '><span>Buka untuk siswa</span></label><label class="saklar"><input type="checkbox" data-kamera="' + aman(k.id) + '"' + (k.kamera ? ' checked' : '') + '><span>Kamera wajib menyala</span></label><div class="baris"><button class="btn mungil" data-soal="' + aman(k.id) + '">Edit soal</button><button class="btn mungil" data-bahas="' + aman(k.id) + '">Lihat seperti siswa</button><button class="btn mungil" data-ekspor="' + aman(k.id) + '">Unduh Excel</button></div></article>';
       }).join('') + '</section>');
     $('templat').onclick = function () { kerjakan(this, unduhTemplat); };
     berkasDipilih('berkas', unggahPaket);
     semua('[data-aktif]').forEach(function (c) { c.onchange = function () { kerjakan(c, function () { return panggil('aStatusPaket', { paket: c.dataset.aktif, aktif: c.checked }).then(function () { return adminPaket(); }, function (e) { c.checked = !c.checked; throw e; }); }); }; });
     semua('[data-kamera]').forEach(function (c) { c.onchange = function () { kerjakan(c, function () { return panggil('aStatusPaket', { paket: c.dataset.kamera, kamera: c.checked }).then(function () { kabar(c.checked ? 'Kamera wajib untuk paket ini.' : 'Pengawasan kamera dimatikan.'); }, function (e) { c.checked = !c.checked; throw e; }); }); }; });
+    semua('[data-bahas]').forEach(function (b) { b.onclick = function () { admin('bahas', { paket: b.dataset.bahas }); }; });
     semua('[data-soal]').forEach(function (b) { b.onclick = function () { admin('soal', { paket: b.dataset.soal }); }; });
     semua('[data-ekspor]').forEach(function (b) { b.onclick = function () { kerjakan(b, function () {
       return panggil('aEkspor', { paket: b.dataset.ekspor }).then(function (d) {
@@ -1033,6 +1036,67 @@ function unggahPaket(f) {
 }
 
 /* --- Soal --- */
+/* --- Pembahasan: tampilan siswa untuk admin, hanya dibaca --- */
+function adminBahas(p) {
+  return panggil('aPaket', {}).then(function (pk) {
+    A.paket = pk; if (!pk.length) { isiAdmin('<section class="kartu"><p>Belum ada paket.</p></section>'); return; }
+    var k = pk.filter(function (x) { return p && x.id === p.paket; })[0] || pk[0], t = k.subtes[0].id, d = null, ke = 0, buka = false, semuaBuka = false, bacaanTutup = false, urut = 0;
+    isiAdmin('<section class="kartu"><h1 style="margin-bottom:16px">Pembahasan</h1><div class="alat">' + pilihan('b-paket', 'Paket', pk.map(function (x) { return [x.id, x.judul]; }), k.id) + pilihan('b-kelas', 'Hasil siswa', [['', 'Semua kelas']], '') + '</div>' +
+      '<div class="tab" style="margin-top:16px">' + k.subtes.map(function (x) { return '<button data-t="' + aman(x.id) + '">' + aman(x.nama) + '</button>'; }).join('') + '</div></section><div id="b-isi" style="display:grid;grid-template-columns:minmax(0,1fr);gap:14px"></div>');
+    var wadah = $('b-isi');
+    function muat() {
+      var ini = ++urut, kelas = $('b-kelas').value;
+      semua('[data-t]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.t === t); });
+      if (!d) wadah.innerHTML = '<p role="status">Memuat soal…</p>';
+      return panggil('aBahas', { paket: k.id, subtes: t, kelas: kelas }).then(function (r) {
+        if (ini !== urut || $('b-isi') !== wadah) return;
+        d = r; ke = Math.min(ke, d.soal.length - 1);
+        $('b-kelas').innerHTML = [''].concat(d.kelas).map(function (x) { return '<option value="' + aman(x) + '"' + (x === kelas ? ' selected' : '') + '>' + (aman(x) || 'Semua kelas') + '</option>'; }).join('');
+        kerangka();
+      }).catch(function (e) { if (ini === urut && $('b-isi') === wadah && !e.keluar) wadah.innerHTML = '<p class="pesan-salah">' + aman(e.message) + '</p>'; });
+    }
+    function persen(n) { return Math.round(n / d.siswa * 100); }
+    function kerangka() {
+      wadah.innerHTML = '<section class="kartu"><p style="margin-bottom:12px">' + (d.siswa ? d.siswa + ' siswa sudah menyelesaikan subtes ini. Hijau: lebih dari 70% benar. Kuning: 30–70%. Merah: kurang dari 30%.' : 'Belum ada siswa yang menyelesaikan subtes ini. Warna nomor muncul setelah ada hasilnya.') + '</p><div class="peta angka">' +
+        d.soal.map(function (s, i) { var x = d.siswa ? persen(s.hasil.benar) : null; return '<button data-ke="' + i + '" class="' + (x === null ? 'netral' : x > 70 ? 'ok' : x < 30 ? 'no' : 'tengah') + '" aria-label="Soal ' + s.no + (x === null ? '' : ', ' + x + ' persen benar') + '">' + s.no + '</button>'; }).join('') +
+        '</div><label class="saklar" style="margin-top:16px"><input type="checkbox" id="b-semua"' + (semuaBuka ? ' checked' : '') + '><span>Tampilkan kunci dan pembahasan di semua soal</span></label></section><article class="kartu bahas" id="b-soal"></article>' +
+        '<div class="baris" style="justify-content:space-between"><button class="btn" id="b-sebelum">Sebelumnya</button><button class="btn utama" id="b-berikut">Berikutnya</button></div>';
+      semua('[data-ke]').forEach(function (b) { b.onclick = function () { pergi(Number(b.dataset.ke)); }; });
+      $('b-semua').onchange = function () { semuaBuka = this.checked; buka = false; gambar(); };
+      $('b-sebelum').onclick = function () { pergi(ke - 1); }; $('b-berikut').onclick = function () { pergi(ke + 1); };
+      gambar();
+    }
+    function pergi(i) { if (!d || i < 0 || i >= d.soal.length) return; ke = i; buka = false; gambar(); $('b-soal').scrollIntoView({ block: 'start' }); }
+    function gambar() {
+      var s = d.soal[ke], b = s.bacaan && d.bacaan[s.bacaan], lihat = buka || semuaBuka, h = s.hasil, n = d.siswa;
+      semua('[data-ke]').forEach(function (x) { x.setAttribute('aria-current', Number(x.dataset.ke) === ke); });
+      $('b-sebelum').disabled = ke === 0; $('b-berikut').disabled = ke === d.soal.length - 1;
+      $('b-soal').innerHTML = '<div class="baris"><span class="nomor angka" style="margin:0">Soal ' + s.no + '</span>' + (n ? '<span class="lencana">' + persen(h.benar) + '% siswa benar</span>' : '') + '</div>' +
+        (b ? '<details id="b-bacaan"' + (bacaanTutup ? '' : ' open') + '><summary>' + gores(b.judul) + '</summary><div class="teks">' + isiBacaan(b, d.gambar) + '</div></details>' : '') +
+        '<div class="teks">' + susun(s.tanya, d.gambar) + '</div>' + (lihat ? kunciJawab(s, d.gambar) : tanpaKunci(s)) +
+        (lihat ? (n ? '<div class="sebar angka">' + s.opsi.map(function (o, i) { return s.tipe === 'PG' || s.tipe === 'PGK' ? '<span class="lencana">' + HURUF[i] + ' ' + persen(h.pilih[HURUF[i]] || 0) + '%</span>' : ''; }).join('') + '<span class="lencana kuning">Kosong ' + persen(h.kosong) + '%</span></div>' : '') + '<div class="uraian teks"><h3>Pembahasan</h3>' + susun(s.bahas, d.gambar) + '</div>' : '') +
+        (semuaBuka ? '' : '<div><button class="btn" id="b-lihat">' + (buka ? 'Sembunyikan jawaban' : 'Lihat jawaban') + '</button></div>');
+      if (b) $('b-bacaan').ontoggle = function () { bacaanTutup = !this.open; };
+      if ($('b-lihat')) $('b-lihat').onclick = function () { buka = !buka; gambar(); $('b-lihat').focus({ preventScroll: true }); };
+      pasTabel();
+    }
+    function tanpaKunci(s) {
+      if (s.tipe === 'PG' || s.tipe === 'PGK') return kunciJawab({ tipe: s.tipe, opsi: s.opsi, kunci: '' }, d.gambar);
+      if (s.tipe === 'TABEL') return '<table class="data"><tr><th>Pernyataan</th><th>Pilihan</th></tr>' + s.opsi.map(function (o) { return '<tr><td data-l="Pernyataan">' + gores(o) + '</td><td data-l="Pilihan">' + aman(s.label.join(' / ')) + '</td></tr>'; }).join('') + '</table>';
+      return '<p>Jawaban berupa isian singkat.</p>';
+    }
+    document.onkeydown = function (e) {   // panah kiri dan kanan untuk proyektor
+      if ($('b-isi') !== wadah) { document.onkeydown = null; return; }
+      if (e.altKey || e.ctrlKey || e.metaKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || $('dialog').open) return;
+      if (e.key === 'ArrowRight') pergi(ke + 1); else if (e.key === 'ArrowLeft') pergi(ke - 1);
+    };
+    semua('[data-t]').forEach(function (b) { b.onclick = function () { if (t === b.dataset.t) return; t = b.dataset.t; ke = 0; d = null; buka = false; muat(); }; });
+    $('b-kelas').onchange = muat;
+    $('b-paket').onchange = function () { adminBahas({ paket: this.value }).catch(function (e) { kabar(e.message); }); };
+    return muat();
+  });
+}
+
 function adminSoal(p) {
   return (A.paket ? Promise.resolve(A.paket) : panggil('aPaket', {})).then(function (d) {
     A.paket = d;

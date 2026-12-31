@@ -209,6 +209,31 @@ dialog h2{margin-bottom:10px}
 .bahas .keliru{background:var(--salah-muda);border-color:var(--salah)}.bahas .keliru .huruf{background:var(--salah);color:#fff}
 .bahas small{display:block;font-weight:800}
 .uraian{background:var(--latar);border-radius:14px;padding:16px 18px}
+/* Pembahasan bersusun: kunci ide, langkah, jebakan, coba ubah */
+.urai{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.urai h3{margin-bottom:6px}
+.urai .ide{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:center;background:#fff3c4;border-radius:18px;padding:16px 18px}
+.urai .ide svg{width:44px;height:44px}.urai .ide .teks{font-weight:600}
+.urai .kena{background:var(--salah-muda);border-radius:18px;padding:16px 18px}.urai .kena .teks{margin-top:8px}
+.urai .jenis{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--salah);color:#fff;font-size:14px;font-weight:700}
+.tahap{list-style:none;margin:0;padding:0;counter-reset:l}
+.tahap li{counter-increment:l;position:relative;padding:3px 0 14px 46px;min-height:44px}
+.tahap li::before{content:counter(l);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;display:grid;place-content:center;background:var(--toska);color:#fff;font-weight:800;z-index:1}
+.tahap li:not(:last-child)::after{content:"";position:absolute;left:15px;top:30px;bottom:-2px;width:3px;background:var(--toska-terang)}
+.tahap li:last-child{padding-bottom:0}
+.urai .papan{background:var(--latar);border-radius:18px;padding:16px 18px}
+.jebak{display:grid;gap:12px}.jebak>div{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start}
+.jebak .huruf{width:34px;height:34px;border-radius:11px;display:grid;place-content:center;background:var(--salah-muda);color:var(--salah);font-weight:800}
+.jebak .umum{grid-template-columns:minmax(0,1fr)}
+.jebak b{color:var(--salah)}
+.ubah{background:var(--oranye-muda);border-radius:18px;padding:16px 18px}
+.ubah details{border:0;padding:0;margin-top:10px}.ubah summary{display:inline-flex;align-items:center;min-height:44px;padding:6px 18px;border-radius:14px;background:var(--oranye);list-style:none}
+.ubah summary::-webkit-details-marker{display:none}.ubah details .teks{font-weight:700}
+.ubah details[open] .teks{animation:masuk .35s both}
+.petajebak{display:grid;gap:10px;margin-top:14px}
+.petajebak>div{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:6px 14px;align-items:center}
+.petajebak .tab button{min-width:44px;padding:4px 10px;background:var(--salah-muda);color:var(--salah);font-weight:800}
+@media(max-width:520px){.petajebak>div{grid-template-columns:minmax(0,1fr)}}
 details{border:2px solid var(--garis);border-radius:14px;padding:10px 16px}summary{font-weight:800;cursor:pointer}details .teks{margin-top:12px}
 
 /* Admin */
@@ -865,7 +890,7 @@ function bukaBahas(id, tb) {
     if (!$('bahas') || tb.getAttribute('aria-pressed') !== 'true') return;
     $('bahas').innerHTML = '<section class="kartu"><p style="margin-bottom:12px">Tekan nomor untuk membaca pembahasannya. Hijau berarti benar, merah berarti salah atau kosong.</p><div class="peta angka">' +
       d.soal.map(function (s) { return '<button data-ke="' + s.no + '" class="' + (s.benar ? 'ok' : 'no') + '" aria-label="Soal ' + s.no + ', ' + (s.benar ? 'benar' : s.jawab ? 'salah' : 'kosong') + '">' + s.no + '</button>'; }).join('') +
-      '</div><label class="saklar" style="margin-top:16px"><input type="checkbox" id="saring">Hanya yang salah atau kosong</label></section>' + d.soal.map(function (s) { return satuBahas(s, d); }).join('');
+      '</div><label class="saklar" style="margin-top:16px"><input type="checkbox" id="saring">Hanya yang salah atau kosong</label></section>' + petaJebak(d.soal) + d.soal.map(function (s) { return satuBahas(s, d); }).join('');
     pasTabel();
     $('saring').onchange = function () { saring(this.checked); };
     semua('[data-ke]').forEach(function (x) { x.onclick = function () { var e = $('b' + x.dataset.ke); if (e.hidden) { $('saring').checked = false; saring(false); } e.scrollIntoView(); }; });
@@ -886,11 +911,62 @@ function kunciJawab(s, gambar) {   // tampilan kunci, dipakai siswa dan pratinja
   }
   return '<p>' + (s.jawab === undefined ? '' : 'Jawabanmu: <b>' + (aman(s.jawab) || 'kosong') + '</b>. ') + 'Kunci: <b>' + aman(String(s.kunci).split('|')[0]) + '</b></p>';
 }
+/* Pembahasan bersusun ditulis dengan judul ## Kunci ide, ## Langkah atau ## Alasan, ## Jebakan, ## Coba ubah. */
+function pecahBahas(teks) {
+  var u = { ide: [], langkah: [], alasan: [], jebakan: [], ubah: [], jawab: '' }, kini = null, nama = { 'kunci ide': 'ide', 'langkah': 'langkah', 'alasan': 'alasan', 'jebakan': 'jebakan', 'coba ubah': 'ubah' };
+  if (!/^\s*##\s*kunci ide\s*(\n|$)/i.test(teks || '')) return null;
+  var utuhnya = String(teks).split('\n').every(function (b) {
+    b = b.trim(); if (!b) return true;
+    var j = b.match(/^##\s*(.+)$/);
+    if (j) { kini = nama[j[1].trim().toLowerCase()]; return !!kini; }
+    var m = kini === 'jebakan' && b.match(/^(.{1,20}?) \(([^)]+)\): (.+)$/);
+    if (m) u.jebakan.push({ di: m[1].trim(), jenis: m[2], teks: m[3] });
+    else if (kini === 'ubah' && /^Jawaban:/i.test(b)) u.jawab = b.replace(/^Jawaban:\s*/i, '');
+    else if (kini === 'jebakan') u.jebakan.push({ di: 'Umum', jenis: '', teks: b });
+    else u[kini].push(b);
+    return true;
+  });
+  return utuhnya ? u : null;   // judul lain ditampilkan seperti pembahasan biasa
+}
+/* Jebakan yang mengenai jawaban siswa. */
+function kenaJebak(s, u) {
+  if (!u || s.benar || !s.jawab) return [];
+  var rapi = function (x) { return String(x).replace(/\s/g, '').replace('.', ',').toUpperCase(); };
+  var p = s.tipe === 'PG' || s.tipe === 'PGK' ? String(s.jawab).split(/\s*,\s*/) : [rapi(s.jawab)];
+  return u.jebakan.filter(function (j) { return p.indexOf(rapi(j.di)) >= 0; });
+}
+function uraiBahas(s, d) {
+  var u = pecahBahas(s.bahas), g = d.gambar;
+  if (!u) return '<div class="uraian teks"><h3>Pembahasan</h3>' + susun(s.bahas, g) + '</div>';
+  var kena = kenaJebak(s, u), pilih = s.tipe === 'PG' || s.tipe === 'PGK', isi = function (L) { return susun(L.join('\n'), g); };
+  var lain = u.jebakan.filter(function (j) { return kena.indexOf(j) < 0; });
+  return '<div class="urai">' + kena.map(function (j) {
+    return '<section class="kena"><h3>Mengapa ' + (pilih ? 'pilihan ' : 'jawaban ') + aman(j.di) + ' menjebakmu</h3><span class="jenis">' + aman(j.jenis) + '</span><div class="teks">' + susun(j.teks, g) + '</div></section>';
+  }).join('') +
+    '<section class="ide"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4a15 15 0 0 0-8 27.700V36h16v-4.300A15 15 0 0 0 24 4z" fill="#ffd23f"/><path d="M17 40h14M20 45h8" stroke="#10393a" stroke-width="3" stroke-linecap="round"/><path d="M19 20l5 5 5-5M24 25v10" stroke="#a84a00" stroke-width="2.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div><h3>Kunci ide</h3><div class="teks">' + isi(u.ide) + '</div></div></section>' +
+    (u.langkah.length ? '<section class="papan"><h3 style="margin-bottom:14px">Langkahnya</h3><ol class="tahap">' + u.langkah.map(function (l) { return '<li>' + susun(l, g) + '</li>'; }).join('') + '</ol></section>' : '') +
+    (u.alasan.length ? '<section class="papan"><h3>Alasannya</h3><div class="teks">' + isi(u.alasan) + '</div></section>' : '') +
+    (lain.length ? '<section class="papan"><h3 style="margin-bottom:12px">' + (kena.length ? 'Jebakan lain di soal ini' : 'Jebakan di soal ini') + '</h3><div class="jebak">' + lain.map(function (j) {
+      var umum = j.di === 'Umum', huruf = pilih && /^[A-E]$/.test(j.di), n = d.siswa && s.hasil && huruf ? Math.round((s.hasil.pilih[j.di] || 0) / d.siswa * 100) : null;
+      return '<div' + (huruf ? '' : ' class="umum"') + '>' + (huruf ? '<span class="huruf">' + j.di + '</span>' : '') + '<div>' + (j.jenis ? '<b>' + (umum || huruf ? '' : 'Jawaban ' + aman(j.di) + ': ') + aman(j.jenis) + '</b>' : '') + (n === null ? '' : ' <span class="kecil angka">' + n + '% siswa memilih ini</span>') + susun(j.teks, g) + '</div></div>';
+    }).join('') + '</div></section>' : '') +
+    (u.ubah.length ? '<section class="ubah"><h3>Coba ubah soalnya</h3><div class="teks">' + isi(u.ubah) + '</div>' + (u.jawab ? '<details><summary>Lihat jawaban</summary><div class="teks">' + susun(u.jawab, g) + '</div></details>' : '') + '</section>' : '') + '</div>';
+}
+/* Jenis jebakan yang paling sering mengenai siswa pada satu subtes. */
+function petaJebak(soal) {
+  var p = {};
+  soal.forEach(function (s) { kenaJebak(s, pecahBahas(s.bahas)).forEach(function (j) { var a = p[j.jenis] = p[j.jenis] || []; if (j.jenis && a.indexOf(s.no) < 0) a.push(s.no); }); });
+  var L = Object.keys(p).filter(function (k) { return k && p[k].length; }).sort(function (a, b) { return p[b].length - p[a].length; });
+  if (!L.length) return '';
+  return '<section class="kartu"><h2>Peta jebakanmu</h2><p style="margin-top:6px">Yang teratas paling sering mengenaimu di subtes ini. Tekan nomornya untuk melihat sebabnya.</p><div class="petajebak">' + L.map(function (k) {
+    return '<div><b>' + aman(k) + ' <span class="kecil angka">' + p[k].length + ' soal</span></b><div class="tab angka">' + p[k].map(function (n) { return '<button data-ke="' + n + '" aria-label="' + aman(k) + ', soal ' + n + '">' + n + '</button>'; }).join('') + '</div></div>';
+  }).join('') + '</div></section>';
+}
 function satuBahas(s, d) {
   var b = s.bacaan && d.bacaan[s.bacaan];
   return '<article class="kartu bahas" id="b' + s.no + '" data-ok="' + (s.benar ? 1 : 0) + '"><div class="baris"><span class="nomor angka" style="margin:0">Soal ' + s.no + '</span><span class="lencana ' + (s.benar ? 'ok' : 'no') + '">' + (s.benar ? 'Benar' : s.jawab ? 'Salah' : 'Kosong') + '</span></div>' +
     (b ? '<details><summary>' + gores(b.judul) + '</summary><div class="teks">' + isiBacaan(b, d.gambar) + '</div></details>' : '') +
-    '<div class="teks">' + susun(s.tanya, d.gambar) + '</div>' + kunciJawab(s, d.gambar) + '<div class="uraian teks"><h3>Pembahasan</h3>' + susun(s.bahas, d.gambar) + '</div></article>';
+    '<div class="teks">' + susun(s.tanya, d.gambar) + '</div>' + kunciJawab(s, d.gambar) + uraiBahas(s, d) + '</article>';
 }
 
 /* ==================== Admin ==================== */
@@ -1074,7 +1150,7 @@ function adminBahas(p) {
       $('b-soal').innerHTML = '<div class="baris"><span class="nomor angka" style="margin:0">Soal ' + s.no + '</span>' + (n ? '<span class="lencana">' + persen(h.benar) + '% siswa benar</span>' : '') + '</div>' +
         (b ? '<details id="b-bacaan"' + (bacaanTutup ? '' : ' open') + '><summary>' + gores(b.judul) + '</summary><div class="teks">' + isiBacaan(b, d.gambar) + '</div></details>' : '') +
         '<div class="teks">' + susun(s.tanya, d.gambar) + '</div>' + (lihat ? kunciJawab(s, d.gambar) : tanpaKunci(s)) +
-        (lihat ? (n ? '<div class="sebar angka">' + s.opsi.map(function (o, i) { return s.tipe === 'PG' || s.tipe === 'PGK' ? '<span class="lencana">' + HURUF[i] + ' ' + persen(h.pilih[HURUF[i]] || 0) + '%</span>' : ''; }).join('') + '<span class="lencana kuning">Kosong ' + persen(h.kosong) + '%</span></div>' : '') + '<div class="uraian teks"><h3>Pembahasan</h3>' + susun(s.bahas, d.gambar) + '</div>' : '') +
+        (lihat ? (n ? '<div class="sebar angka">' + s.opsi.map(function (o, i) { return s.tipe === 'PG' || s.tipe === 'PGK' ? '<span class="lencana">' + HURUF[i] + ' ' + persen(h.pilih[HURUF[i]] || 0) + '%</span>' : ''; }).join('') + '<span class="lencana kuning">Kosong ' + persen(h.kosong) + '%</span></div>' : '') + uraiBahas(s, d) : '') +
         (semuaBuka ? '' : '<div><button class="btn" id="b-lihat">' + (buka ? 'Sembunyikan jawaban' : 'Lihat jawaban') + '</button></div>');
       if (b) $('b-bacaan').ontoggle = function () { bacaanTutup = !this.open; };
       if ($('b-lihat')) $('b-lihat').onclick = function () { buka = !buka; gambar(); $('b-lihat').focus({ preventScroll: true }); };
@@ -1172,7 +1248,7 @@ function sunting(paket, subtes, s, d, selesai) {
     var x = ambil();
     semua('[data-opsi]').forEach(function (e) { e.hidden = x.tipe === 'ISIAN'; }); semua('[data-label]').forEach(function (e) { e.hidden = x.tipe !== 'TABEL'; });
     var y = Object.assign({}, x, { opsi: x.opsi.filter(Boolean), kunci: x.tipe === 'TABEL' ? x.kunci : x.kunci.toUpperCase() });
-    $('e-lihat').innerHTML = '<h3>Pratinjau</h3><div class="teks">' + susun(x.tanya, d.gambar) + '</div>' + kunciJawab(y, d.gambar) + '<div class="uraian teks" style="background:#fff"><h3>Pembahasan</h3>' + susun(x.bahas, d.gambar) + '</div>'; pasTabel();
+    $('e-lihat').innerHTML = '<h3>Pratinjau</h3><div class="teks">' + susun(x.tanya, d.gambar) + '</div>' + kunciJawab(y, d.gambar) + uraiBahas({ tipe: x.tipe, bahas: x.bahas }, { gambar: d.gambar }); pasTabel();
   };
   lihat(); $('e-form').oninput = lihat; pasangGambar('e-gambar', 'e-tanya', d.gambar, lihat);
   simpanForm('e-form', 'e-salah', function () { return panggil('aSimpanSoal', { paket: paket, subtes: subtes, soal: ambil() }); }, selesai);

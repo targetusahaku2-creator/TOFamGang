@@ -193,6 +193,7 @@ dialog h2{margin-bottom:10px}
 .skor{font-size:clamp(60px,11vw,92px);font-weight:800;line-height:1;color:var(--oranye-tua)}
 .rincian{display:grid;gap:14px}
 .rincian>div{display:grid;grid-template-columns:44px minmax(0,1.3fr) minmax(70px,1fr) 112px;gap:14px;align-items:center}
+.progres{display:flex;align-items:center;gap:9px;width:100%}.progres .maju{flex:1 1 60px;min-width:50px}.progres .maju i{transition:none}.nilai{display:inline-grid;line-height:1.25}.nilai small{font-size:14px;color:var(--teks2);font-weight:400}.nilai.kiri{display:grid;min-width:0}
 .rincian svg{width:44px;height:44px}.rincian .maju{height:14px}
 .rincian>div>span:last-child{text-align:right;white-space:nowrap}
 .tab{display:flex;flex-wrap:wrap;gap:8px}
@@ -463,21 +464,15 @@ function gagalMuat(ulangi) {
 /* ==================== Masuk ==================== */
 function angkaSaja(e) { var a = e.value.replace(/\D/g, ''); if (a !== e.value) e.value = a; }
 function halamanMasuk() {
-  isiHalaman('<div class="gerbang"><div class="pentas">' + GAMBAR.masuk + '</div><form id="f-masuk" class="muncul"><div>' + GAMBAR.lambang + '<h1>' + utuh(judul) + '</h1><p style="margin-top:8px">' + (idGoogle ? 'Pakai akun Google untuk mendaftar atau masuk.' : 'Masuk dengan akun dari admin atau gurumu.') + '</p></div>' +
+  isiHalaman('<div class="gerbang"><div class="pentas">' + GAMBAR.masuk + '</div><form id="f-masuk" class="muncul"><div>' + GAMBAR.lambang + '<h1>' + utuh(judul) + '</h1><p style="margin-top:8px">' + (idGoogle ? 'Siswa bisa mendaftar dan masuk dengan akun Google.' : 'Satu halaman masuk untuk siswa, pengawas, dan admin.') + '</p></div>' +
     (DALAM_APLIKASI ? '<p class="tegur">Halaman ini terbuka di dalam aplikasi lain. Buka di Chrome atau Safari supaya login Google dan kamera berfungsi.</p>' : '') +
     (idGoogle ? '<div style="min-width:0"><div id="g-tombol" style="min-height:44px;display:flex;justify-content:center;overflow:hidden"></div><p class="pemisah">atau pakai username dan PIN</p></div>' : '') +
     '<label class="isian">Username<input id="f-user" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>' +
-    '<label class="isian"><span id="l-sandi">PIN</span><input id="f-sandi" type="password" inputmode="numeric" autocomplete="current-password" required></label>' +
-    '<div><p id="f-salah" class="pesan-salah" role="alert" hidden></p><button class="btn' + (idGoogle ? '' : ' utama') + '" style="width:100%;margin-top:6px">Masuk</button><button type="button" class="tautan" id="f-mode" style="margin-top:8px">Masuk sebagai admin</button></div></form></div>');
+    '<label class="isian">PIN<input id="f-sandi" type="password" inputmode="numeric" autocomplete="current-password" required></label>' +
+    '<div><p id="f-salah" class="pesan-salah" role="alert" hidden></p><button class="btn' + (idGoogle ? '' : ' utama') + '" style="width:100%;margin-top:6px">Masuk</button></div></form></div>');
   if (idGoogle) tombolGoogle();
-  var modeAdmin = false;
-  $('f-sandi').oninput = function () { if (!modeAdmin) angkaSaja(this); };
-  $('f-mode').onclick = function () {
-    modeAdmin = !modeAdmin;
-    $('l-sandi').textContent = modeAdmin ? 'Sandi admin' : 'PIN'; $('f-sandi').inputMode = modeAdmin ? 'text' : 'numeric'; $('f-sandi').value = '';
-    this.textContent = modeAdmin ? 'Masuk sebagai siswa' : 'Masuk sebagai admin'; $('f-salah').hidden = true;
-    ($('f-user').value ? $('f-sandi') : $('f-user')).focus();
-  };
+  // Sandi admin dari versi lama boleh berisi huruf sampai diganti dengan PIN.
+  $('f-sandi').oninput = function () { if ($('f-user').value.trim().toLowerCase() !== 'admin') angkaSaja(this); };
   $('f-masuk').onsubmit = function (e) {
     e.preventDefault(); $('f-salah').hidden = true;
     var tb = e.target.querySelector('button.btn'); tb.disabled = true; tb.textContent = 'Memeriksa…';
@@ -528,24 +523,23 @@ function setelahMasuk(d) {
 }
 function keluar() { hentikan(); kamTutup(); U = null; token = null; akun = null; ingat('token', null); tutupDialog(); halamanMasuk(); }
 function halamanSandi(wajib) {
-  var kata = akun.admin ? 'Sandi' : 'PIN', ketik = akun.admin ? '' : ' inputmode="numeric"';
-  dialog('<h2>Ganti ' + (akun.admin ? 'sandi' : 'PIN') + '</h2><p>' + (wajib ? 'Sandi awal harus diganti sebelum melanjutkan.' : 'Perangkat lain yang memakai akun ini akan keluar otomatis.') + '</p>' +
-    '<form id="f-ganti" style="display:grid;gap:14px;margin-top:16px"><label class="isian">' + kata + ' sekarang<input id="g-lama" type="password"' + ketik + ' autocomplete="current-password" required></label>' +
-    '<label class="isian">' + kata + ' baru (minimal ' + (akun.admin ? '8 karakter' : '6 angka') + ')<input id="g-baru" type="password"' + ketik + ' autocomplete="new-password" required></label><p id="g-salah" class="pesan-salah" role="alert" hidden></p>' +
+  dialog('<h2>' + (wajib ? 'Buat PIN baru' : 'Ganti PIN') + '</h2><p>' + (wajib ? 'PIN awal atau sandi lama harus diganti dengan PIN baru sebelum melanjutkan.' : 'Perangkat lain yang memakai akun ini akan keluar otomatis.') + '</p>' +
+    '<form id="f-ganti" style="display:grid;gap:14px;margin-top:16px"><label class="isian">' + (wajib ? 'PIN atau sandi sekarang' : 'PIN sekarang') + '<input id="g-lama" type="password"' + (wajib ? '' : ' inputmode="numeric"') + ' autocomplete="current-password" required></label>' +
+    '<label class="isian">PIN baru (6 angka)<input id="g-baru" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required></label><p id="g-salah" class="pesan-salah" role="alert" hidden></p>' +
     '<div class="aksi" style="margin:0">' + (wajib ? '<button type="button" class="btn" id="g-keluar">Keluar</button>' : '<button type="button" class="btn" data-tutup>Batal</button>') + '<button class="btn utama">Simpan</button></div></form>');
-  if (wajib) { memuat('Menunggu sandi baru'); $('g-keluar').onclick = keluar; $('dialog').oncancel = function (e) { if (akun && akun.wajibGanti) e.preventDefault(); }; }
-  if (!akun.admin) $('g-baru').oninput = function () { angkaSaja(this); };
+  if (wajib) { memuat('Menunggu PIN baru'); $('g-keluar').onclick = keluar; $('dialog').oncancel = function (e) { if (akun && akun.wajibGanti) e.preventDefault(); }; }
+  $('g-baru').oninput = function () { angkaSaja(this); };
   $('f-ganti').onsubmit = function (e) {
     e.preventDefault();
     var tb = e.target.querySelector('.utama'); tb.disabled = true;
     panggil('gantiSandi', { lama: $('g-lama').value, baru: $('g-baru').value }).then(function (d) {
-      tutupDialog(); kabar(kata + ' sudah diganti.');
+      tutupDialog(); kabar('PIN sudah diganti.');
       if (wajib) setelahMasuk(d); else { token = d.token; ingat('token', token); }
     }).catch(function (x) { tb.disabled = false; if ($('g-salah')) { $('g-salah').textContent = x.message; $('g-salah').hidden = false; } });
   };
 }
 function kepala() {
-  return '<header class="kepala">' + GAMBAR.lambang + '<b>' + utuh(judul) + '</b><button class="btn mungil" data-sandi aria-label="Ganti ' + (akun.admin ? 'sandi' : 'PIN') + '">' + (akun.admin ? '<span class="lega">Ganti&nbsp;</span>sandi' : '<span class="lega">Ganti&nbsp;</span>PIN') + '</button><button class="btn mungil" data-keluar>Keluar</button></header>';
+  return '<header class="kepala">' + GAMBAR.lambang + '<b>' + utuh(judul) + '</b><button class="btn mungil" data-sandi aria-label="Ganti PIN">' + '<span class="lega">Ganti&nbsp;</span>PIN' + '</button><button class="btn mungil" data-keluar>Keluar</button></header>';
 }
 
 /* ==================== Siswa: beranda ==================== */
@@ -1339,10 +1333,59 @@ function aturGoogle() {
 }
 
 /* --- Pengawas --- */
-function halamanPengawas() { isiHalaman(kepala() + '<div class="wadah" id="isi"></div>'); isiAdmin(kerangkaAwas()); mulaiAwas(); }
+var MENU_AWAS = [['progres', 'Progres'], ['kamera', 'Kamera']];
+function halamanPengawas(hal) {
+  hal = hal || 'progres';
+  isiHalaman(kepala() + '<nav class="menu" aria-label="Menu pengawas">' + MENU_AWAS.map(function (m) { return '<button data-hal="' + m[0] + '" aria-pressed="' + (m[0] === hal) + '">' + m[1] + '</button>'; }).join('') + '</nav><div class="wadah" id="isi"></div>');
+  semua('[data-hal]').forEach(function (b) { b.onclick = function () { halamanPengawas(b.dataset.hal); }; });
+  if (hal === 'kamera') { isiAdmin(kerangkaAwas()); mulaiAwas(); } else mulaiProgres();
+}
+/* Memuat ulang data selama elemen penanda masih di layar. Berhenti sementara bila tab disembunyikan. */
+function langsung(id, detikKe, ambil, terima, gagal) {
+  var el = $(id), jam, nomor = 0, masih = function () { return $(id) === el; };
+  function jalan() {
+    clearTimeout(jam); if (!masih()) return;
+    if (document.hidden) { jam = setTimeout(jalan, 2000); return; }
+    var ini = ++nomor;
+    ambil().then(function (d) { if (!masih() || ini !== nomor) return; terima(d); jam = setTimeout(jalan, detikKe * 1000); }, function (e) {
+      if (!masih() || ini !== nomor || e.keluar) return; gagal(e); jam = setTimeout(jalan, 15000);
+    });
+  }
+  return { jalan: jalan, nanti: function () { clearTimeout(jam); jam = setTimeout(jalan, detikKe * 1000); } };
+}
+function jamKini() { return new Date().toLocaleTimeString('id-ID'); }
+function keteranganProgres(s, jumlah) {
+  return s.status === 'SELESAI' ? 'Selesai' : s.status !== 'BERJALAN' ? 'Belum mulai' : (s.jeda ? 'Jeda sebelum ' : '') + aman(s.subtes) + ' (' + (s.ke + 1) + ' dari ' + jumlah + ')';
+}
+function batangProgres(s) {
+  return '<span class="progres"><span class="maju" role="img" aria-label="Progres ' + s.persen + ' persen"><i style="width:' + s.persen + '%"></i></span><b>' + s.persen + '%</b></span>';
+}
+var URUT_STATUS = { SELESAI: 0, BERJALAN: 1, BELUM: 2 };
+function mulaiProgres() {
+  isiAdmin('<section class="kartu"><h1>Progres</h1><div class="alat" id="p-alat" style="margin-top:14px" hidden><label class="isian">Paket<select id="p-paket"></select></label><label class="isian">Kelas<select id="p-kelas"></select></label></div><p id="p-ringkas" role="status" style="margin-top:14px">Memuat…</p></section><section class="kartu angka" id="p-daftar" hidden></section>');
+  var pilih = '', data = null;
+  var L = langsung('p-daftar', 5, function () { return panggil('progres', { paket: pilih }, 1); }, function (d) {
+    data = d; pilih = d.pilih; $('p-alat').hidden = !d.paket.length;
+    $('p-paket').innerHTML = d.paket.map(function (k) { return '<option value="' + aman(k.id) + '"' + (k.id === pilih ? ' selected' : '') + '>' + aman(k.judul) + '</option>'; }).join('');
+    var kls = $('p-kelas').value; $('p-kelas').innerHTML = '<option value="">Semua kelas</option>' + daftarKelas(d.siswa).map(function (k) { return '<option' + (k === kls ? ' selected' : '') + '>' + aman(k) + '</option>'; }).join('');
+    gambar();
+  }, function (e) { $('p-ringkas').textContent = e.message + ' Dicoba lagi sebentar.'; });
+  function gambar() {
+    var kls = $('p-kelas').value, S = data.siswa.filter(function (s) { return !kls || s.kelas === kls; }).sort(function (a, b) { return (a.kelas + a.nama).localeCompare(b.kelas + b.nama); });
+    var n = function (x) { return S.filter(function (s) { return s.status === x; }).length; };
+    $('p-ringkas').innerHTML = !data.paket.length ? 'Belum ada paket yang dibuka.' : '<b>' + n('BERJALAN') + '</b> mengerjakan, <b>' + n('SELESAI') + '</b> selesai, <b>' + n('BELUM') + '</b> belum mulai. <span class="kecil">Diperbarui ' + jamKini() + '.</span>';
+    $('p-daftar').hidden = !data.paket.length;
+    $('p-daftar').innerHTML = S.length ? tabel(['Siswa', 'Kelas', 'Progres', 'Soal dikunci', 'Posisi'], S.map(function (s) {
+      return ['<b>' + aman(s.nama) + '</b>', aman(s.kelas), batangProgres(s), s.kunci + ' dari ' + s.total, keteranganProgres(s, data.jumlahSubtes)];
+    })) : '<p>Belum ada siswa.</p>';
+  }
+  $('p-paket').onchange = function () { pilih = this.value; L.jalan(); };
+  $('p-kelas').onchange = function () { if (data) gambar(); };
+  L.jalan();
+}
 function adminAwas() {
   return panggil('aPengawas', {}).then(function (d) {
-    isiAdmin(kerangkaAwas() + '<section class="kartu"><div class="baris" style="margin-bottom:12px"><h2 style="margin-right:auto">Akun pengawas</h2><button class="btn" id="w-tambah">Tambah pengawas</button></div><p class="kecil" style="margin-bottom:10px">Pengawas masuk dengan username dan PIN di halaman yang sama. Mereka hanya melihat layar pengawasan, tidak bisa membuka soal, kunci, atau nilai.</p>' +
+    isiAdmin(kerangkaAwas() + '<section class="kartu"><div class="baris" style="margin-bottom:12px"><h2 style="margin-right:auto">Akun pengawas</h2><button class="btn" id="w-tambah">Tambah pengawas</button></div><p class="kecil" style="margin-bottom:10px">Pengawas masuk dengan username dan PIN di halaman yang sama. Mereka hanya melihat progres dan kamera siswa, tidak bisa membuka soal, kunci, jumlah benar, atau nilai.</p>' +
       (d.length ? tabel(['Nama', 'Username', 'Status', ''], d.map(function (u) { return [aman(u.nama), aman(u.username), u.aktif ? 'Aktif' : '<span class="lencana no">Nonaktif</span>', '<span class="baris"><button class="btn mungil" data-w="pin" data-u="' + aman(u.username) + '">PIN baru</button><button class="btn mungil" data-w="aktif" data-u="' + aman(u.username) + '">' + (u.aktif ? 'Nonaktifkan' : 'Aktifkan') + '</button></span>']; })) : '<p>Belum ada. Admin juga bisa mengawasi dari halaman ini.</p>') + '</section>');
     mulaiAwas();
     semua('[data-w]').forEach(function (b) { b.onclick = function () { kerjakan(b, function () { return panggil('aAksiPengawas', { username: b.dataset.u, aksi: b.dataset.w }, 0).then(function (r) { if (r.akun.length) hasilAkun(r, 'awas'); else return adminAwas(); }); }); }; });
@@ -1389,7 +1432,7 @@ function mulaiAwas() {
       k.el.className = buruk ? 'tanda' : ''; k.el.querySelector('h3').textContent = s.nama; k.el.querySelector('button').disabled = !k.foto;
       var f = k.el.querySelector('.foto'); if (f.dataset.t !== String(k.foto && k.t)) { f.dataset.t = String(k.foto && k.t); f.textContent = ''; if (k.foto) { var g = new Image(); g.alt = 'Foto terakhir ' + s.nama; g.src = k.foto; f.appendChild(g); } else f.textContent = 'Tidak ada foto'; }
       var st = telat ? 'Terputus' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
-      k.el.querySelector('p').innerHTML = '<b>' + st + '</b>' + (s.umur === null ? '' : ', ' + lama(s.umur) + ' lalu') + '<br>' + aman(s.kelas) + '. ' + (s.jeda ? 'Jeda sebelum ' + aman(s.subtes) : aman(s.subtes) + (s.no ? ', soal ' + s.no : '')) + '<br>Pindah aplikasi ' + s.pindah + ' kali';
+      k.el.querySelector('p').innerHTML = '<b>' + st + '</b>' + (s.umur === null ? '' : ', ' + lama(s.umur) + ' lalu') + '<br>' + aman(s.kelas) + '. ' + (s.jeda ? 'Jeda sebelum ' + aman(s.subtes) : aman(s.subtes) + (s.no ? ', soal ' + s.no : '')) + '<br>Progres ' + s.persen + '%, pindah aplikasi ' + s.pindah + ' kali';
     });
     Object.keys(kartu).forEach(function (i) { if (!ada[i]) { kartu[i].el.remove(); delete kartu[i]; delete punya[i]; } });
     $('w-ringkas').textContent = !data.paket.length ? 'Belum ada paket yang mewajibkan kamera. ' + (akun.admin ? 'Nyalakan "Kamera wajib menyala" di menu Paket soal.' : 'Hubungi admin.') : L.length ? L.length + ' siswa mengerjakan, ' + tanda + ' perlu diperhatikan. Diperbarui ' + new Date().toLocaleTimeString('id-ID') + '.' : 'Belum ada siswa yang mengerjakan.';
@@ -1519,8 +1562,9 @@ function adminNilai(p) {
     return panggil('aNilai', { paket: id }).then(function (d) {
       isiAdmin('<section class="kartu"><h1 style="margin-bottom:16px">Nilai</h1><div class="alat">' + pilihan('n-paket', 'Paket', pk.map(function (k) { return [k.id, k.judul]; }), id) + pilihan('kelas', 'Kelas', [['', 'Semua kelas']].concat(daftarKelas(d.siswa).map(function (k) { return [k, k]; })), '') + '<button class="btn" id="unduh">Unduh Excel</button></div></section>' +
         '<section class="kartu"><div class="baris"><h2>' + (d.akhir ? 'Skor akhir' : 'Skor sementara') + '</h2><span class="lencana ' + (d.akhir ? '' : 'kuning') + '">' + (d.akhir ? 'Ditetapkan ' + aman(d.akhir.slice(0, 16)) : 'Belum ditetapkan') + '</span></div><p style="margin:8px 0 14px">' + (d.akhir ? 'Bobot soal sudah dikunci dari jawaban siswa. Siswa yang selesai belakangan dinilai dengan bobot yang sama.' : 'Bobot masih memakai perkiraan mudah, sedang, dan sulit. Tetapkan skor akhir setelah semua siswa selesai.') + '</p><div class="baris"><button class="btn utama" id="tetapkan">' + (d.akhir ? 'Hitung ulang skor akhir' : 'Tetapkan skor akhir') + '</button><button class="btn" id="sementara">' + (d.akhir ? 'Kembalikan ke sementara' : 'Hitung ulang') + '</button></div></section><section class="kartu angka" id="daftar"></section>');
-      var pilih = function () { var k = $('kelas').value; return d.siswa.filter(function (s) { return !k || s.kelas === k; }).sort(function (a, b) { return (b.skor || 0) - (a.skor || 0) || a.nama.localeCompare(b.nama); }); };
+      var pilih = function () { var k = $('kelas').value; return d.siswa.filter(function (s) { return !k || s.kelas === k; }).sort(function (a, b) { return URUT_STATUS[a.status] - URUT_STATUS[b.status] || (a.status === 'SELESAI' ? b.skor - a.skor : b.persen - a.persen) || a.nama.localeCompare(b.nama); }); };
       var status = function (s) { return s.status === 'SELESAI' ? (s.akhir ? 'Akhir' : 'Sementara') : s.status === 'BERJALAN' ? 'Subtes ' + (s.ke + 1) + ' dari ' + d.subtes.length : 'Belum mulai'; };
+      var pecahan = function (skor, benar, total) { return skor === null || skor === undefined ? '–' : '<span class="nilai"><b>' + skor + '</b><small>' + benar + '/' + total + '</small></span>'; };
       var hitung = function (akhir, tb) { kerjakan(tb, function () { return panggil('aTetapkan', { paket: id, akhir: akhir }, 0).then(function (r) { kabar('Skor ' + r.siswa + ' siswa sudah dihitung.'); return adminNilai({ paket: id }); }); }); };
       $('tetapkan').onclick = function () {
         var tb = this, n = d.siswa.filter(function (s) { return s.status === 'SELESAI'; }).length, x = d.siswa.filter(function (s) { return s.status === 'BERJALAN'; }).length;
@@ -1528,14 +1572,18 @@ function adminNilai(p) {
       };
       $('sementara').onclick = function () { hitung(false, this); };
       var gambar = function () {
-        var L = pilih(), S = L.filter(function (s) { return s.skor !== null; }), rata = S.length ? Math.round(S.reduce(function (n, s) { return n + s.skor; }, 0) / S.length) : null;
-        $('daftar').innerHTML = '<p style="margin-bottom:12px"><b>' + S.length + ' dari ' + L.length + '</b> siswa selesai' + (rata === null ? '' : ', rata-rata skor <b>' + rata + '</b>') + '.</p>' + (L.length ? tabel(['Nama', 'Kelas', 'Status skor', 'Skor total'].concat(d.subtes.map(function (t) { return aman(t.id); }), ['Benar']), L.map(function (s) {
-          return [aman(s.nama), aman(s.kelas), status(s), s.skor === null ? '–' : '<b>' + s.skor + '</b>'].concat(d.subtes.map(function (t) { return s.rinci[t.id] === undefined ? '–' : s.rinci[t.id]; }), [s.benar === null ? '–' : s.benar + '/' + s.total]);
-        })) : '<p>Belum ada siswa.</p>');
+        var L = pilih(), S = L.filter(function (s) { return s.status === 'SELESAI' && s.skor !== null; }), J = L.filter(function (s) { return s.status === 'BERJALAN'; }).length, rata = S.length ? Math.round(S.reduce(function (n, s) { return n + s.skor; }, 0) / S.length) : null;
+        $('daftar').innerHTML = '<p><b>' + S.length + ' dari ' + L.length + '</b> siswa selesai, <b>' + J + '</b> mengerjakan' + (rata === null ? '' : '. Rata-rata nilai yang selesai <b>' + rata + '</b>') + '.</p><p class="kecil" id="n-jam" role="status" style="margin:4px 0 14px">Langsung, diperbarui ' + jamKini() + '.</p>' + (L.length ? tabel(['Siswa', 'Progres', 'Nilai tes'].concat(d.subtes.map(function (t) { return aman(t.id); })), L.map(function (s) {
+          return ['<span class="nilai kiri"><b>' + aman(s.nama) + '</b><small>' + aman(s.kelas) + '</small></span>', '<span class="nilai kiri">' + batangProgres(s) + '<small>' + keteranganProgres(s, d.subtes.length) + '</small></span>', pecahan(s.skor, s.benar, s.total)].concat(d.subtes.map(function (t) { return pecahan(s.rinci[t.id], s.rinciBenar[t.id], t.jumlah); }));
+        })) + '<p class="kecil" style="margin-top:14px">Angka besar adalah nilai, angka kecil adalah jumlah benar dari total soal. Selama siswa mengerjakan, yang dinilai hanya soal yang sudah dikunci, jadi nilainya terus bertambah sampai selesai. ' + d.subtes.map(function (t) { return aman(t.id) + ': ' + aman(t.nama); }).join(', ') + '.</p>' : '<p>Belum ada siswa.</p>');
       };
+      langsung('daftar', 5, function () { return panggil('aNilai', { paket: id }, 1); }, function (baru) {
+        if (baru.akhir !== d.akhir) { if (!$('dialog').open) { adminNilai({ paket: id }); return; } }
+        d = baru; gambar();
+      }, function (e) { if ($('n-jam')) $('n-jam').textContent = e.message + ' Dicoba lagi sebentar.'; }).nanti();
       gambar(); $('kelas').onchange = gambar;
       $('n-paket').onchange = function () { adminNilai({ paket: this.value }).catch(function (e) { kabar(e.message); }); };
-      $('unduh').onclick = function () { kerjakan(this, function () { return unduhExcel('Nilai ' + id + '.xlsx', [{ nama: 'Nilai', kolom: ['Nama', 'Kelas', 'Username', 'Status skor', 'Skor total'].concat(d.subtes.map(function (t) { return 'Skor ' + t.nama; }), ['Jumlah benar'], d.subtes.map(function (t) { return 'Benar ' + t.nama; }), ['Selesai']), baris: pilih().map(function (s) { var sel = function (o) { return d.subtes.map(function (t) { return o[t.id] === undefined ? '' : o[t.id]; }); }; return [s.nama, s.kelas, s.username, status(s), s.skor === null ? '' : s.skor].concat(sel(s.rinci), [s.benar === null ? '' : s.benar], sel(s.rinciBenar), [s.selesai]); }) }]); }); };
+      $('unduh').onclick = function () { kerjakan(this, function () { return unduhExcel('Nilai ' + id + '.xlsx', [{ nama: 'Nilai', kolom: ['Nama', 'Kelas', 'Username', 'Status skor', 'Progres (%)', 'Skor total'].concat(d.subtes.map(function (t) { return 'Skor ' + t.nama; }), ['Jumlah benar'], d.subtes.map(function (t) { return 'Benar ' + t.nama; }), ['Selesai']), baris: pilih().map(function (s) { var sel = function (o) { return d.subtes.map(function (t) { return o[t.id] === undefined ? '' : o[t.id]; }); }; return [s.nama, s.kelas, s.username, status(s), s.persen, s.skor === null ? '' : s.skor].concat(sel(s.rinci), [s.benar === null ? '' : s.benar], sel(s.rinciBenar), [s.selesai]); }) }]); }); };
     });
   });
 }

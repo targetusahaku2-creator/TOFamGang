@@ -68,6 +68,14 @@ svg .apung{animation:apung 3.6s ease-in-out infinite}svg .awan{animation:awan 9s
 svg .kedip{animation:kedip 2.2s ease-in-out infinite}svg .api{animation:api .3s infinite;transform-box:fill-box;transform-origin:top}
 .konfeti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:40}
 .konfeti i{position:absolute;top:0;width:10px;height:16px;border-radius:3px;animation:jatuh linear both}
+/* Selama mengerjakan: teks tidak bisa dipilih atau dicetak, dan layar ditandai nama siswa. */
+.ujian #ujian{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ujian #ujian input{-webkit-user-select:text;user-select:text}
+.ujian #ujian img,.ujian #ujian svg{-webkit-user-drag:none}
+#cap{display:none}.ujian #cap{display:block;position:fixed;inset:0;z-index:8;pointer-events:none}
+#tirai{position:fixed;inset:0;z-index:40;background:var(--latar);display:grid;place-items:center;padding:20px}
+#tirai[hidden]{display:none}
+@media print{body.ujian{display:none!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.konfeti{display:none}}
 
 #kabar{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:60;pointer-events:none;width:max-content;max-width:calc(100vw - 32px);padding:12px 20px;border-radius:14px;background:var(--tinta);color:#fff;font-weight:600}
@@ -309,6 +317,8 @@ details{border:2px solid var(--garis);border-radius:14px;padding:10px 16px}summa
     <button class="btn utama" id="berikut"></button>
   </footer>
 </section>
+<div id="cap" aria-hidden="true"></div>
+<div id="tirai" role="alert" hidden><section class="kartu jeda" style="max-width:520px"><h2>Soal ditutup sementara</h2><p id="tirai-teks"></p><p class="kecil">Waktu tetap berjalan, dan jawabanmu aman.</p><button class="btn utama" id="tirai-buka">Kembali ke soal</button></section></div>
 <div id="kam" hidden><video id="kam-video" playsinline muted autoplay aria-label="Kameramu"></video></div>
 <dialog id="dialog"></dialog>
 <div id="kabar" role="alert" hidden></div>
@@ -415,7 +425,7 @@ function ingat(k, v) {
 }
 var waktuKabar;
 function kabar(t) { $('kabar').textContent = t; $('kabar').hidden = false; clearTimeout(waktuKabar); waktuKabar = setTimeout(function () { $('kabar').hidden = true; }, 3200); }
-function tampil(yang) { ['muat', 'halaman', 'ujian'].forEach(function (i) { $(i).hidden = i !== yang; }); document.body.classList.toggle('ujian', yang === 'ujian'); window.scrollTo(0, 0); }
+function tampil(yang) { if (yang !== 'ujian') $('tirai').hidden = true; ['muat', 'halaman', 'ujian'].forEach(function (i) { $(i).hidden = i !== yang; }); document.body.classList.toggle('ujian', yang === 'ujian'); window.scrollTo(0, 0); }
 function memuat(t) { $('muat').querySelector('p').textContent = t || 'Memuat…'; tampil('muat'); }
 function isiHalaman(html) { $('halaman').innerHTML = html; tampil('halaman'); }
 function tutupDialog() { if ($('dialog').open) $('dialog').close(); }
@@ -556,7 +566,7 @@ function kartuPaket(k) {
   var selesai = k.status === 'SELESAI', jalan = k.status === 'BERJALAN';
   return '<article class="kartu paket"><div class="baris"><span class="lencana ' + (jalan ? 'kuning' : selesai ? '' : 'oranye') + '">' + (selesai ? 'Selesai' : jalan ? 'Sedang dikerjakan' : 'Belum dikerjakan') + '</span>' +
     (selesai ? '<span class="kecil">' + (k.kunciDibuka ? 'Kunci sudah dibuka' : 'Kunci belum dibuka') + '</span>' : '') + '</div><h2>' + utuh(k.judul) + '</h2>' +
-    '<p class="kecil angka">' + k.soal + ' soal, ' + k.jumlahSubtes + ' subtes, ' + koma(k.menit) + ' menit</p>' +
+    '<p class="kecil angka">' + k.soal + ' soal, ' + k.jumlahSubtes + ' subtes, ' + koma(k.menit) + ' menit' + (k.tanpaJeda && !selesai ? ', tanpa jeda antarsubtes' : '') + '</p>' +
     (selesai ? '<p class="angka" style="font-size:34px;font-weight:800;line-height:1.1;color:var(--oranye-tua)">' + k.skor + ' <span class="lencana ' + (k.akhir ? '' : 'kuning') + '">Skor ' + (k.akhir ? 'akhir' : 'sementara') + '</span></p>' : '<div class="maju" role="img" aria-label="' + k.subtesKe + ' dari ' + k.jumlahSubtes + ' subtes selesai"><i style="width:' + k.subtesKe / k.jumlahSubtes * 100 + '%"></i></div>') +
     '<button class="btn utama" data-buka="' + aman(k.id) + '"' + (selesai ? ' data-hasil="1"' : '') + '>' + (selesai ? 'Lihat hasil' : jalan ? 'Lanjutkan' : 'Kerjakan') + '</button></article>';
 }
@@ -565,17 +575,37 @@ function bukaPaket(id) {
 }
 function halamanJeda(k, catatan) {
   if (k.selesai) return halamanHasil(k.paket.id, true);
-  var t = k.subtes[k.ke], waktu = [];
+  if (k.tanpaJeda && k.ke) return halamanSambung(k, catatan);
+  var t = k.subtes[k.ke], waktu = [], total = 0;
+  k.subtes.forEach(function (x) { total += x.detik; });
   if (t.mandiri) waktu.push(t.mandiri + ' soal mandiri, masing-masing punya waktu sendiri');
   if (t.kelompok) waktu.push(t.kelompok + ' kelompok soal dengan informasi bersama, waktunya dipakai bersama');
   isiHalaman(kepala() + '<div class="wadah sempit"><section class="kartu jeda muncul">' + logo(t.id) + '<div><p class="kecil">Subtes ' + (k.ke + 1) + ' dari ' + k.subtes.length + '</p><h1>' + aman(t.nama) + '</h1></div>' +
     '<div class="langkah" aria-hidden="true">' + k.subtes.map(function (x, i) { return '<i class="' + (i < k.ke ? 'sudah' : i === k.ke ? 'kini' : '') + '"></i>'; }).join('') + '</div>' +
     (catatan ? '<p class="lencana kuning" style="border-radius:12px;padding:8px 14px">' + aman(catatan) + '</p>' : '') +
     '<p style="font-size:20px"><b>' + t.jumlah + ' soal, maksimal ' + menit(t.detik) + ' menit</b></p><ul>' + waktu.map(function (w) { return '<li>' + w + '.</li>'; }).join('') +
-    '<li>Setelah lanjut atau waktunya habis, soal terkunci dan tidak bisa dibuka lagi.</li><li>Sisa waktu sebuah soal hangus, tidak ditambahkan ke soal berikutnya.</li><li>Waktu tetap berjalan walaupun halaman ditutup.</li>' + (k.kamera ? '<li>Kamera wajib menyala dan mukamu harus terlihat selama mengerjakan.</li>' : '') + '</ul>' +
+    '<li>Setelah lanjut atau waktunya habis, soal terkunci dan tidak bisa dibuka lagi.</li><li>Sisa waktu sebuah soal hangus, tidak ditambahkan ke soal berikutnya.</li><li>Waktu tetap berjalan walaupun halaman ditutup.</li>' +
+    (k.subtes.length - k.ke < 2 ? '' : k.tanpaJeda ? '<li>Tidak ada jeda antarsubtes. Semua ' + k.subtes.length + ' subtes dikerjakan berturut-turut, maksimal ' + menit(total) + ' menit.</li>' : '<li>Kamu boleh beristirahat sebelum memulai subtes berikutnya.</li>') +
+    '<li>Selama mengerjakan, menyalin teks dan mengambil gambar layar tidak diperbolehkan. Layarmu ditandai dengan namamu.</li>' + (k.kamera ? '<li>Kamera wajib menyala dan mukamu harus terlihat selama mengerjakan.</li>' : '') + '</ul>' +
     '<div class="baris" style="justify-content:center"><button class="btn" id="nanti">Nanti dulu</button><button class="btn utama" id="mulai">Mulai sekarang</button></div></section></div>');
   $('nanti').onclick = beranda;
   $('mulai').onclick = function () { kerjakan(this, function () { return denganKamera(k, function () { return mulai(k.paket.id); }); }); };
+}
+
+/* Paket tanpa jeda: subtes berikutnya dimulai sendiri setelah hitungan singkat. */
+function halamanSambung(k, catatan) {
+  var t = k.subtes[k.ke], n = 5, jam;
+  isiHalaman(kepala() + '<div class="wadah sempit"><section class="kartu jeda muncul">' + logo(t.id) + '<div><p class="kecil">Subtes ' + (k.ke + 1) + ' dari ' + k.subtes.length + '</p><h1>' + aman(t.nama) + '</h1></div>' +
+    '<div class="langkah" aria-hidden="true">' + k.subtes.map(function (x, i) { return '<i class="' + (i < k.ke ? 'sudah' : i === k.ke ? 'kini' : '') + '"></i>'; }).join('') + '</div>' +
+    (catatan ? '<p class="lencana kuning" style="border-radius:12px;padding:8px 14px">' + aman(catatan) + '</p>' : '') +
+    '<p style="font-size:20px"><b>' + t.jumlah + ' soal, maksimal ' + menit(t.detik) + ' menit</b></p><p>Paket ini tanpa jeda. Subtes dimulai dalam <b class="angka" id="hitung">' + n + '</b> detik.</p>' +
+    '<button class="btn utama" id="sambung">Mulai sekarang</button></section></div>');
+  var b = $('sambung');
+  b.onclick = function () { clearInterval(jam); kerjakan(b, function () { return denganKamera(k, function () { return mulai(k.paket.id); }); }); };
+  jam = setInterval(function () {
+    if ($('sambung') !== b) return clearInterval(jam);
+    if (--n > 0) $('hitung').textContent = n; else { $('hitung').textContent = '0'; b.click(); }
+  }, 1000);
 }
 
 /* ==================== Siswa: kamera ====================
@@ -722,7 +752,7 @@ function mulai(id) {
       unit: d.unit, k: k, buka: buka, i: 0, awal: Date.now() - d.lewat * 1000, bacaanAktif: null, tutup: false };
     lompati();
     $('nama-subtes').textContent = t.nama;
-    tampil('ujian'); masukUnit(); U.jam = setInterval(detik, 250); jadwalSimpan();
+    capLayar(); tampil('ujian'); masukUnit(); if (d.habis) kabar('Waktu ' + d.habis + ' habis saat kamu tidak di aplikasi.'); U.jam = setInterval(detik, 250); jadwalSimpan();
   });
 }
 function sisaUnit() { return U.unit[U.k].detik - (Date.now() - U.buka) / 1000; }
@@ -1067,12 +1097,13 @@ function adminPaket() {
       '<section class="daftar-paket">' + d.map(function (k) {
         var soal = 0, dt = 0; k.subtes.forEach(function (t) { soal += t.jumlah; dt += t.detik; });
         return '<article class="kartu paket"><div class="baris"><span class="lencana ' + (k.aktif ? '' : 'oranye') + '">' + (k.aktif ? 'Dibuka untuk siswa' : 'Draf') + '</span><span class="kecil">' + aman(k.id) + '</span></div><h2>' + utuh(k.judul) + '</h2><p class="kecil angka">' + soal + ' soal, ' + k.subtes.length + ' subtes, ' + menit(dt) + ' menit. Dikerjakan ' + k.dikerjakan + ' siswa.</p>' +
-          '<label class="saklar"><input type="checkbox" data-aktif="' + aman(k.id) + '"' + (k.aktif ? ' checked' : '') + '><span>Buka untuk siswa</span></label><label class="saklar"><input type="checkbox" data-kamera="' + aman(k.id) + '"' + (k.kamera ? ' checked' : '') + '><span>Kamera wajib menyala</span></label><div class="baris"><button class="btn mungil" data-soal="' + aman(k.id) + '">Edit soal</button><button class="btn mungil" data-bahas="' + aman(k.id) + '">Lihat seperti siswa</button><button class="btn mungil" data-ekspor="' + aman(k.id) + '">Unduh Excel</button></div></article>';
+          '<label class="saklar"><input type="checkbox" data-aktif="' + aman(k.id) + '"' + (k.aktif ? ' checked' : '') + '><span>Buka untuk siswa</span></label><label class="saklar"><input type="checkbox" data-kamera="' + aman(k.id) + '"' + (k.kamera ? ' checked' : '') + '><span>Kamera wajib menyala</span></label>' + (k.jeda === undefined ? '' : '<label class="saklar"><input type="checkbox" data-jeda="' + aman(k.id) + '"' + (k.jeda ? ' checked' : '') + '><span>Boleh jeda antarsubtes</span></label>') + '<div class="baris"><button class="btn mungil" data-soal="' + aman(k.id) + '">Edit soal</button><button class="btn mungil" data-bahas="' + aman(k.id) + '">Lihat seperti siswa</button><button class="btn mungil" data-ekspor="' + aman(k.id) + '">Unduh Excel</button></div></article>';
       }).join('') + '</section>');
     $('templat').onclick = function () { kerjakan(this, unduhTemplat); };
     berkasDipilih('berkas', unggahPaket);
     semua('[data-aktif]').forEach(function (c) { c.onchange = function () { kerjakan(c, function () { return panggil('aStatusPaket', { paket: c.dataset.aktif, aktif: c.checked }).then(function () { return adminPaket(); }, function (e) { c.checked = !c.checked; throw e; }); }); }; });
     semua('[data-kamera]').forEach(function (c) { c.onchange = function () { kerjakan(c, function () { return panggil('aStatusPaket', { paket: c.dataset.kamera, kamera: c.checked }).then(function () { kabar(c.checked ? 'Kamera wajib untuk paket ini.' : 'Pengawasan kamera dimatikan.'); }, function (e) { c.checked = !c.checked; throw e; }); }); }; });
+    semua('[data-jeda]').forEach(function (c) { c.onchange = function () { kerjakan(c, function () { return panggil('aStatusPaket', { paket: c.dataset.jeda, jeda: c.checked }).then(function () { kabar(c.checked ? 'Siswa boleh jeda antarsubtes.' : 'Semua subtes dikerjakan tanpa jeda.'); }, function (e) { c.checked = !c.checked; throw e; }); }); }; });
     semua('[data-bahas]').forEach(function (b) { b.onclick = function () { admin('bahas', { paket: b.dataset.bahas }); }; });
     semua('[data-soal]').forEach(function (b) { b.onclick = function () { admin('soal', { paket: b.dataset.soal }); }; });
     semua('[data-ekspor]').forEach(function (b) { b.onclick = function () { kerjakan(b, function () {
@@ -1612,6 +1643,35 @@ document.addEventListener('click', function (e) {
   if ('tutup' in b.dataset) tutupDialog(); else if ('keluar' in b.dataset) keluar(); else if ('sandi' in b.dataset) halamanSandi(false);
 });
 document.addEventListener('visibilitychange', function () { if (document.hidden && U && !U.tutup) simpanKeServer(U); });
+
+/* ==================== Selama mengerjakan: tanpa salin, klik kanan, dan gambar layar ====================
+ * Browser tidak bisa melarang gambar layar sepenuhnya, terutama di HP. Karena itu soal ditutup saat
+ * tombolnya terdeteksi atau halaman kehilangan fokus, dan layar selalu memuat nama siswa. */
+function capLayar() {
+  var t = aman(akun.nama + ' · ' + akun.username).slice(0, 80);
+  var s = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="190"><text x="150" y="100" text-anchor="middle" transform="rotate(-24 150 95)" font-family="sans-serif" font-size="15" font-weight="700" fill="#10393a" fill-opacity=".1">' + t + '</text></svg>';
+  $('cap').style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(s).replace(/'/g, '%27') + '")';
+}
+function tutupTirai() { $('tirai').hidden = true; }
+function tirai(teks, kunci) { if (!sedangUjian()) return; tutupDialog(); $('tirai').hidden = false; $('tirai').dataset.kunci = kunci ? '1' : ''; $('tirai-teks').textContent = teks; }
+$('tirai-buka').onclick = tutupTirai;
+['copy', 'cut', 'contextmenu', 'dragstart'].forEach(function (x) {
+  document.addEventListener(x, function (e) { if (!sedangUjian()) return; e.preventDefault(); if (x !== 'dragstart') kabar(x === 'contextmenu' ? 'Klik kanan dimatikan selama mengerjakan.' : 'Menyalin dimatikan selama mengerjakan.'); }, true);
+});
+var TEKS_LAYAR = 'Mengambil gambar layar tidak diperbolehkan selama mengerjakan.';
+document.addEventListener('keydown', function (e) {
+  if (!sedangUjian()) return;
+  var k = String(e.key).toLowerCase(), c = e.ctrlKey || e.metaKey;
+  if (k === 'printscreen' || e.metaKey && e.shiftKey) { e.preventDefault(); tirai(TEKS_LAYAR, true); }
+  else if (c && 'psu'.indexOf(k) >= 0 || c && e.shiftKey && 'ics'.indexOf(k) >= 0 || k === 'f12') { e.preventDefault(); kabar('Pintasan ini dimatikan selama mengerjakan.'); }
+}, true);
+document.addEventListener('keyup', function (e) {
+  if (e.key !== 'PrintScreen' || !sedangUjian()) return;
+  tirai(TEKS_LAYAR, true);   // di Windows tombol ini baru terbaca sesudah gambar disalin, jadi papan klipnya dikosongkan
+  try { navigator.clipboard.writeText('').catch(function () {}); } catch (x) { /* tidak didukung */ }
+});
+window.addEventListener('blur', function () { if ($('tirai').hidden) tirai('Halaman ujian tidak sedang aktif.'); });
+window.addEventListener('focus', function () { if (!$('tirai').dataset.kunci) tutupTirai(); });
 
 /* ==================== Mulai ==================== */
 (function buka() {

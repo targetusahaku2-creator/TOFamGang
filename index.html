@@ -68,11 +68,10 @@ svg .apung{animation:apung 3.6s ease-in-out infinite}svg .awan{animation:awan 9s
 svg .kedip{animation:kedip 2.2s ease-in-out infinite}svg .api{animation:api .3s infinite;transform-box:fill-box;transform-origin:top}
 .konfeti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:40}
 .konfeti i{position:absolute;top:0;width:10px;height:16px;border-radius:3px;animation:jatuh linear both}
-/* Selama mengerjakan: teks tidak bisa dipilih atau dicetak, dan layar ditandai nama siswa. */
+/* Selama mengerjakan: teks tidak bisa dipilih atau dicetak. */
 .ujian #ujian{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ujian #ujian input{-webkit-user-select:text;user-select:text}
 .ujian #ujian img,.ujian #ujian svg{-webkit-user-drag:none}
-#cap{display:none}.ujian #cap{display:block;position:fixed;inset:0;z-index:8;pointer-events:none}
 #tirai{position:fixed;inset:0;z-index:40;background:var(--latar);display:grid;place-items:center;padding:20px}
 #tirai[hidden]{display:none}
 @media print{body.ujian{display:none!important}}
@@ -317,7 +316,6 @@ details{border:2px solid var(--garis);border-radius:14px;padding:10px 16px}summa
     <button class="btn utama" id="berikut"></button>
   </footer>
 </section>
-<div id="cap" aria-hidden="true"></div>
 <div id="tirai" role="alert" hidden><section class="kartu jeda" style="max-width:520px"><h2>Soal ditutup sementara</h2><p id="tirai-teks"></p><p class="kecil">Waktu tetap berjalan, dan jawabanmu aman.</p><button class="btn utama" id="tirai-buka">Kembali ke soal</button></section></div>
 <div id="kam" hidden><video id="kam-video" playsinline muted autoplay aria-label="Kameramu"></video></div>
 <dialog id="dialog"></dialog>
@@ -586,7 +584,7 @@ function halamanJeda(k, catatan) {
     '<p style="font-size:20px"><b>' + t.jumlah + ' soal, maksimal ' + menit(t.detik) + ' menit</b></p><ul>' + waktu.map(function (w) { return '<li>' + w + '.</li>'; }).join('') +
     '<li>Setelah lanjut atau waktunya habis, soal terkunci dan tidak bisa dibuka lagi.</li><li>Sisa waktu sebuah soal hangus, tidak ditambahkan ke soal berikutnya.</li><li>Waktu tetap berjalan walaupun halaman ditutup.</li>' +
     (k.subtes.length - k.ke < 2 ? '' : k.tanpaJeda ? '<li>Tidak ada jeda antarsubtes. Semua ' + k.subtes.length + ' subtes dikerjakan berturut-turut, maksimal ' + menit(total) + ' menit.</li>' : '<li>Kamu boleh beristirahat sebelum memulai subtes berikutnya.</li>') +
-    '<li>Selama mengerjakan, menyalin teks dan mengambil gambar layar tidak diperbolehkan. Layarmu ditandai dengan namamu.</li>' + (k.kamera ? '<li>Kamera wajib menyala dan mukamu harus terlihat selama mengerjakan.</li>' : '') + '</ul>' +
+    '<li>Selama mengerjakan, menyalin teks dan mengambil gambar layar tidak diperbolehkan.</li>' + (k.kamera ? '<li>Kamera wajib menyala dan mukamu harus terlihat selama mengerjakan.</li>' : '') + '</ul>' +
     '<div class="baris" style="justify-content:center"><button class="btn" id="nanti">Nanti dulu</button><button class="btn utama" id="mulai">Mulai sekarang</button></div></section></div>');
   $('nanti').onclick = beranda;
   $('mulai').onclick = function () { kerjakan(this, function () { return denganKamera(k, function () { return mulai(k.paket.id); }); }); };
@@ -752,7 +750,7 @@ function mulai(id) {
       unit: d.unit, k: k, buka: buka, i: 0, awal: Date.now() - d.lewat * 1000, bacaanAktif: null, tutup: false };
     lompati();
     $('nama-subtes').textContent = t.nama;
-    capLayar(); tampil('ujian'); masukUnit(); if (d.habis) kabar('Waktu ' + d.habis + ' habis saat kamu tidak di aplikasi.'); U.jam = setInterval(detik, 250); jadwalSimpan();
+    tampil('ujian'); masukUnit(); if (d.habis) kabar('Waktu ' + d.habis + ' habis saat kamu tidak di aplikasi.'); U.jam = setInterval(detik, 250); jadwalSimpan();
   });
 }
 function sisaUnit() { return U.unit[U.k].detik - (Date.now() - U.buka) / 1000; }
@@ -1646,12 +1644,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden 
 
 /* ==================== Selama mengerjakan: tanpa salin, klik kanan, dan gambar layar ====================
  * Browser tidak bisa melarang gambar layar sepenuhnya, terutama di HP. Karena itu soal ditutup saat
- * tombolnya terdeteksi atau halaman kehilangan fokus, dan layar selalu memuat nama siswa. */
-function capLayar() {
-  var t = aman(akun.nama + ' · ' + akun.username).slice(0, 80);
-  var s = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="190"><text x="150" y="100" text-anchor="middle" transform="rotate(-24 150 95)" font-family="sans-serif" font-size="15" font-weight="700" fill="#10393a" fill-opacity=".1">' + t + '</text></svg>';
-  $('cap').style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(s).replace(/'/g, '%27') + '")';
-}
+ * tombolnya terdeteksi atau halaman kehilangan fokus. */
 function tutupTirai() { $('tirai').hidden = true; }
 function tirai(teks, kunci) { if (!sedangUjian()) return; tutupDialog(); $('tirai').hidden = false; $('tirai').dataset.kunci = kunci ? '1' : ''; $('tirai-teks').textContent = teks; }
 $('tirai-buka').onclick = tutupTirai;
